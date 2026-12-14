@@ -2,6 +2,12 @@
 
 An interactive, zero-dependency, single-file web simulator for **Virtual Memory Page Replacement** and **Secondary Storage Disk I/O Head Scheduling**. Built to transform static textbook traces into step-by-step visual simulations with live performance comparison charts, automated anomaly detection, and multi-language support.
 
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=flat&logo=css3&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?style=flat&logo=javascript&logoColor=black)
+![Dependencies](https://img.shields.io/badge/Dependencies-Zero-00B894?style=flat)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-2ea44f?style=flat&logo=github)](https://kalyankumarn-777.github.io/OS-kernel-scheduling-simulator/)
+
 ##  Live Demo
 
  **Try the live deployed simulator here:** [https://kalyankumarn-777.github.io/OS-kernel-scheduling-simulator/](https://kalyankumarn-777.github.io/OS-kernel-scheduling-simulator/)
