@@ -1,0 +1,2333 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OS & Core CS Simulator — Page Replacement & Disk Scheduling</title>
+<style>
+  :root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: #111827;
+    --bg-tertiary: #1f2937;
+    --bg-card: #151d2e;
+    --border-color: #2a364f;
+    --text-primary: #f3f4f6;
+    --text-secondary: #9ca3af;
+    --text-muted: #6b7280;
+    --accent-primary: #3b82f6;
+    --accent-hover: #2563eb;
+    --accent-soft: rgba(59, 130, 246, 0.15);
+    --success: #10b981;
+    --success-soft: rgba(16, 185, 129, 0.16);
+    --danger: #ef4444;
+    --danger-soft: rgba(239, 68, 68, 0.16);
+    --warning: #f59e0b;
+    --warning-soft: rgba(245, 158, 11, 0.16);
+    --purple: #8b5cf6;
+    --cyan: #06b6d4;
+    --pink: #ec4899;
+    --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  [data-theme="light"] {
+    --bg-primary: #f3f6fb;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #e5ebf5;
+    --bg-card: #ffffff;
+    --border-color: #d1d9e6;
+    --text-primary: #111827;
+    --text-secondary: #4b5563;
+    --text-muted: #6b7280;
+    --accent-primary: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: rgba(37, 99, 235, 0.1);
+    --success: #059669;
+    --success-soft: rgba(5, 150, 105, 0.12);
+    --danger: #dc2626;
+    --danger-soft: rgba(220, 38, 38, 0.12);
+    --warning: #d97706;
+    --warning-soft: rgba(217, 119, 6, 0.12);
+    --shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.08);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.55;
+    transition: background-color 0.25s ease, color 0.25s ease;
+    min-height: 100vh;
+  }
+
+  /* Header & Navigation */
+  header {
+    background-color: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding: 0.85rem 1.5rem;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  }
+
+  .header-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent-primary), var(--purple));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    font-family: var(--font-mono);
+    font-size: 1.1rem;
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+  }
+
+  .brand-title h1 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .brand-title span {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    display: block;
+  }
+
+  /* Nav Tabs */
+  .nav-tabs {
+    display: flex;
+    background-color: var(--bg-tertiary);
+    padding: 0.3rem;
+    border-radius: var(--radius);
+    gap: 0.25rem;
+    flex-wrap: wrap;
+  }
+
+  .nav-tab {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 0.55rem 1rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .nav-tab:hover {
+    color: var(--text-primary);
+  }
+
+  .nav-tab.active {
+    background-color: var(--accent-primary);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+  }
+
+  /* Settings Bar */
+  .settings-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .control-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    padding: 0.4rem 0.7rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.82rem;
+    color: var(--text-primary);
+  }
+
+  .control-pill select,
+  .control-pill input[type="range"] {
+    background: transparent;
+    color: var(--text-primary);
+    border: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .control-pill select option {
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+  }
+
+  .icon-btn {
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    padding: 0.45rem 0.75rem;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: all 0.2s;
+  }
+
+  .icon-btn:hover {
+    border-color: var(--accent-primary);
+    background-color: var(--accent-soft);
+  }
+
+  /* Main Container */
+  main {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 1.5rem;
+  }
+
+  .tab-panel {
+    display: none;
+    animation: fadeIn 0.25s ease;
+  }
+
+  .tab-panel.active {
+    display: block;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Cards & Grid */
+  .card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    box-shadow: var(--shadow);
+    margin-bottom: 1.25rem;
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .card-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.25rem;
+  }
+
+  @media (max-width: 1024px) {
+    .grid-3 { grid-template-columns: 1fr; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  /* Form Controls */
+  .form-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-end;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex: 1;
+    min-width: 180px;
+  }
+
+  .form-group label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .input-field {
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    padding: 0.6rem 0.85rem;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .input-field:focus {
+    border-color: var(--accent-primary);
+  }
+
+  .btn {
+    padding: 0.6rem 1.05rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background-color: var(--accent-primary);
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    background-color: var(--accent-hover);
+  }
+
+  .btn-secondary {
+    background-color: var(--bg-tertiary);
+    color: var(--text-primary);
+    border-color: var(--border-color);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent-primary);
+  }
+
+  .btn-success {
+    background-color: var(--success);
+    color: #fff;
+  }
+
+  .btn-sm {
+    padding: 0.38rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  /* Presets */
+  .preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+    align-items: center;
+  }
+
+  .preset-label {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+
+  /* Playback Controls */
+  .playback-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    background-color: var(--bg-tertiary);
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm);
+    margin-bottom: 1rem;
+  }
+
+  .playback-buttons {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .step-indicator {
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--accent-primary);
+    background-color: var(--accent-soft);
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+  }
+
+  /* Reference String Ribbon */
+  .ref-ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .ref-chip {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 0.5rem;
+    border-radius: 8px;
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .ref-chip.processed {
+    opacity: 0.75;
+  }
+
+  .ref-chip.current {
+    background-color: var(--accent-primary);
+    color: #fff;
+    border-color: var(--accent-primary);
+    transform: scale(1.1);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+    opacity: 1;
+  }
+
+  /* Page Replacement Algorithm Cards */
+  .algo-box {
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .algo-box-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .algo-name {
+    font-weight: 800;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .badge {
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .badge-hit {
+    background-color: var(--success-soft);
+    color: var(--success);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+
+  .badge-fault {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+  }
+
+  .badge-idle {
+    background-color: var(--bg-tertiary);
+    color: var(--text-secondary);
+  }
+
+  /* Frame Table Scroll */
+  .frame-table-wrap {
+    overflow-x: auto;
+    padding-bottom: 0.35rem;
+  }
+
+  .frame-table {
+    border-collapse: separate;
+    border-spacing: 4px;
+    width: 100%;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+  }
+
+  .frame-table th,
+  .frame-table td {
+    text-align: center;
+    padding: 0.4rem 0.35rem;
+    border-radius: 6px;
+    min-width: 32px;
+  }
+
+  .frame-table th {
+    background-color: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-weight: 700;
+  }
+
+  .frame-table th.active-col {
+    background-color: var(--accent-primary);
+    color: #fff;
+  }
+
+  .frame-cell {
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    font-weight: 700;
+    transition: all 0.2s;
+  }
+
+  .frame-cell.hit-cell {
+    background-color: var(--success-soft);
+    border-color: var(--success);
+    color: var(--success);
+  }
+
+  .frame-cell.fault-cell {
+    background-color: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  .status-row-hit {
+    color: var(--success);
+    font-weight: 800;
+  }
+
+  .status-row-fault {
+    color: var(--danger);
+    font-weight: 800;
+  }
+
+  .reason-box {
+    background-color: var(--bg-tertiary);
+    border-left: 3px solid var(--accent-primary);
+    padding: 0.65rem 0.8rem;
+    border-radius: 0 8px 8px 0;
+    font-size: 0.83rem;
+    color: var(--text-secondary);
+    min-height: 54px;
+  }
+
+  .reason-box strong {
+    color: var(--text-primary);
+  }
+
+  .mini-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+    text-align: center;
+  }
+
+  .mini-stat {
+    background-color: var(--bg-tertiary);
+    padding: 0.5rem;
+    border-radius: 8px;
+  }
+
+  .mini-stat-val {
+    font-family: var(--font-mono);
+    font-size: 1.05rem;
+    font-weight: 800;
+  }
+
+  .mini-stat-lbl {
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+  }
+
+  /* Charts */
+  .chart-container {
+    width: 100%;
+    position: relative;
+  }
+
+  svg.chart-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+
+  /* Disk Scheduling Algorithm Selector Pills */
+  .algo-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .algo-toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-tertiary);
+    cursor: pointer;
+    font-size: 0.83rem;
+    font-weight: 700;
+    user-select: none;
+    transition: all 0.2s;
+  }
+
+  .algo-toggle-pill.selected {
+    border-color: currentColor;
+    background-color: var(--accent-soft);
+  }
+
+  .color-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* Tooltip Box */
+  .info-banner {
+    background-color: var(--accent-soft);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: var(--radius-sm);
+    padding: 0.75rem 1rem;
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+
+  /* Disk Step Table */
+  .disk-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+
+  .disk-table th,
+  .disk-table td {
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+  }
+
+  .disk-table th {
+    background-color: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+    text-transform: uppercase;
+  }
+
+  .disk-table tr.highlight-row {
+    background-color: var(--accent-soft);
+    font-weight: 700;
+  }
+
+  /* Canvas Tooltip */
+  .canvas-tooltip {
+    position: fixed;
+    pointer-events: none;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--accent-primary);
+    color: var(--text-primary);
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    box-shadow: var(--shadow);
+    z-index: 100;
+    display: none;
+  }
+
+  /* Viva Notes Styling */
+  .viva-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 1.25rem;
+  }
+
+  .viva-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    box-shadow: var(--shadow);
+  }
+
+  .viva-card h3 {
+    font-size: 1.05rem;
+    color: var(--accent-primary);
+    margin-bottom: 0.65rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .viva-card ul {
+    padding-left: 1.2rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+  }
+
+  .viva-card li {
+    margin-bottom: 0.45rem;
+  }
+
+  .viva-card code {
+    background-color: var(--bg-tertiary);
+    padding: 0.15rem 0.4rem;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--cyan);
+  }
+
+  .complexity-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    margin-top: 0.5rem;
+  }
+
+  .complexity-table th,
+  .complexity-table td {
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border-color);
+    text-align: left;
+  }
+
+  .complexity-table th {
+    background-color: var(--bg-tertiary);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon">OS</div>
+      <div class="brand-title">
+        <h1 data-i18n="appTitle">OS & Core CS Simulator</h1>
+        <span data-i18n="appSubtitle">Page Replacement • Disk Scheduling • DSA Internals</span>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="page-tab" onclick="switchTab('page-tab')">
+        <span>📄</span> <span data-i18n="tabPage">Page Replacement</span>
+      </button>
+      <button class="nav-tab" data-tab="disk-tab" onclick="switchTab('disk-tab')">
+        <span>💿</span> <span data-i18n="tabDisk">Disk Scheduling</span>
+      </button>
+      <button class="nav-tab" data-tab="viva-tab" onclick="switchTab('viva-tab')">
+        <span>🎓</span> <span data-i18n="tabViva">Core CS & DSA Viva Notes</span>
+      </button>
+    </nav>
+
+    <div class="settings-bar">
+      <div class="control-pill" title="Translate UI">
+        <span>🌐</span>
+        <select id="langSelect" onchange="changeLanguage(this.value)">
+          <option value="en">English</option>
+          <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="es">Español (Spanish)</option>
+        </select>
+      </div>
+
+      <div class="control-pill" title="Playback Speed">
+        <span>⚡</span>
+        <input type="range" id="speedSlider" min="200" max="1800" step="100" value="900" style="width:75px;">
+        <span id="speedLabel" style="font-family:var(--font-mono);font-size:0.75rem;">0.9s</span>
+      </div>
+
+      <button class="icon-btn" onclick="toggleTheme()" id="themeBtn">
+        <span id="themeIcon">☀️</span> <span data-i18n="themeToggle">Theme</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ========================================================= -->
+  <!-- TAB 1: PAGE REPLACEMENT SIMULATOR                         -->
+  <!-- ========================================================= -->
+  <section id="page-tab" class="tab-panel active">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span>⚙️</span> <span data-i18n="prConfigTitle">Page Replacement Workload & Frame Configuration</span>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="generateRandomPageWorkload()">
+          🎲 <span data-i18n="btnRandomWorkload">Generate Random Workload</span>
+        </button>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group" style="flex: 3;">
+          <label for="refStringInput" data-i18n="lblRefString">Page Reference String (comma or space separated)</label>
+          <input type="text" id="refStringInput" class="input-field" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2">
+        </div>
+
+        <div class="form-group" style="flex: 1; min-width: 160px;">
+          <label for="frameCountInput"><span data-i18n="lblFrames">Memory Frames</span>: <strong id="frameCountVal" style="color:var(--accent-primary);">3</strong></label>
+          <input type="range" id="frameCountInput" min="1" max="7" value="3" oninput="document.getElementById('frameCountVal').textContent=this.value; initPageSim();">
+        </div>
+
+        <div>
+          <button class="btn btn-primary" onclick="initPageSim()">
+            🚀 <span data-i18n="btnRunSim">Run / Update</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="preset-bar">
+        <span class="preset-label" data-i18n="lblPresets">Quick Presets:</span>
+        <button class="btn btn-secondary btn-sm" onclick="applyPagePreset('7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2', 3)" data-i18n="presetLocality">Standard Locality (3 Frames)</button>
+        <button class="btn btn-secondary btn-sm" onclick="applyPagePreset('1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5', 3)" data-i18n="presetBelady3">Belady's Anomaly (3 Frames → 9 Faults)</button>
+        <button class="btn btn-secondary btn-sm" onclick="applyPagePreset('1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5', 4)" data-i18n="presetBelady4">Belady's Anomaly (4 Frames → 10 Faults!)</button>
+        <button class="btn btn-secondary btn-sm" onclick="applyPagePreset('2, 3, 2, 1, 5, 2, 4, 5, 3, 2, 5, 2', 3)" data-i18n="presetLoop">Looping Working Set</button>
+      </div>
+    </div>
+
+    <!-- Playback & Reference Ribbon -->
+    <div class="card">
+      <div class="playback-bar">
+        <div class="playback-buttons">
+          <button class="btn btn-success btn-sm" id="prPlayBtn" onclick="togglePagePlay()">▶ <span data-i18n="btnPlay">Play</span></button>
+          <button class="btn btn-secondary btn-sm" onclick="stepPage(-1)">⏮ <span data-i18n="btnPrev">Prev</span></button>
+          <button class="btn btn-secondary btn-sm" onclick="stepPage(1)">⏭ <span data-i18n="btnNext">Next</span></button>
+          <button class="btn btn-secondary btn-sm" onclick="jumpPageEnd()">⏩ <span data-i18n="btnFinal">Show All</span></button>
+          <button class="btn btn-secondary btn-sm" onclick="resetPagePlayback()">🔄 <span data-i18n="btnReset">Reset</span></button>
+        </div>
+        <div class="step-indicator" id="prStepIndicator">Step 0 / 13</div>
+      </div>
+
+      <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.4rem; font-weight:600;" data-i18n="lblRefTape">REFERENCE STRING TAPE (Click any step to jump):</div>
+      <div class="ref-ribbon" id="prRefRibbon"></div>
+
+      <!-- Side-by-Side Comparison Grid -->
+      <div class="grid-3" id="prAlgoGrid">
+        <!-- FIFO -->
+        <div class="algo-box">
+          <div class="algo-box-header">
+            <div class="algo-name"><span style="color:var(--warning);">●</span> FIFO <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:500;">(First-In First-Out)</span></div>
+            <span class="badge badge-idle" id="fifoBadge">READY</span>
+          </div>
+          <div class="frame-table-wrap" id="fifoTableWrap"></div>
+          <div class="reason-box" id="fifoReason">Press Play or Next to trace FIFO page replacement.</div>
+          <div class="mini-stats" id="fifoStats"></div>
+        </div>
+
+        <!-- LRU -->
+        <div class="algo-box">
+          <div class="algo-box-header">
+            <div class="algo-name"><span style="color:var(--cyan);">●</span> LRU <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:500;">(Least Recently Used)</span></div>
+            <span class="badge badge-idle" id="lruBadge">READY</span>
+          </div>
+          <div class="frame-table-wrap" id="lruTableWrap"></div>
+          <div class="reason-box" id="lruReason">Press Play or Next to trace LRU page replacement.</div>
+          <div class="mini-stats" id="lruStats"></div>
+        </div>
+
+        <!-- OPTIMAL -->
+        <div class="algo-box">
+          <div class="algo-box-header">
+            <div class="algo-name"><span style="color:var(--success);">●</span> OPTIMAL <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:500;">(Belady's OPT)</span></div>
+            <span class="badge badge-idle" id="optBadge">READY</span>
+          </div>
+          <div class="frame-table-wrap" id="optTableWrap"></div>
+          <div class="reason-box" id="optReason">Press Play or Next to trace Optimal page replacement.</div>
+          <div class="mini-stats" id="optStats"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📊 <span data-i18n="chartPrCompTitle">Page Faults vs Page Hits Comparison</span></div>
+        </div>
+        <div class="chart-container" id="prBarChartContainer"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📈 <span data-i18n="chartBeladyTitle">Frame Sweep Analysis (1–6 Frames) & Belady's Anomaly Detector</span></div>
+        </div>
+        <div class="chart-container" id="prSweepChartContainer"></div>
+        <div id="beladyAlertBox" style="margin-top:0.65rem; font-size:0.83rem; color:var(--text-secondary);"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- TAB 2: DISK SCHEDULING SIMULATOR                          -->
+  <!-- ========================================================= -->
+  <section id="disk-tab" class="tab-panel">
+    <div class="info-banner">
+      <span style="font-size:1.2rem;">💡</span>
+      <div data-i18n="cfsNote">
+        <strong>Terminology Clarifier (FCFS vs CFS):</strong> In Disk Scheduling, the baseline sequential algorithm is <strong>FCFS (First-Come, First-Served)</strong>, whereas <strong>CFS (Completely Fair Scheduler)</strong> is Linux's Red-Black Tree CPU process scheduler. Here we benchmark <strong>FCFS</strong> alongside <strong>SSTF, SCAN, C-SCAN, LOOK, and C-LOOK</strong>!
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">💿 <span data-i18n="diskConfigTitle">Disk I/O Request Queue & Geometry Configuration</span></div>
+        <button class="btn btn-secondary btn-sm" onclick="generateRandomDiskWorkload()">
+          🎲 <span data-i18n="btnRandomDisk">Generate Random Queue</span>
+        </button>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group" style="flex: 3;">
+          <label for="diskQueueInput" data-i18n="lblDiskQueue">Cylinder Request Queue (comma separated)</label>
+          <input type="text" id="diskQueueInput" class="input-field" value="98, 183, 37, 122, 14, 124, 65, 67">
+        </div>
+
+        <div class="form-group" style="flex: 1; min-width: 130px;">
+          <label for="diskHeadInput" data-i18n="lblInitialHead">Initial Head Pos</label>
+          <input type="number" id="diskHeadInput" class="input-field" value="53" min="0" max="999">
+        </div>
+
+        <div class="form-group" style="flex: 1; min-width: 130px;">
+          <label for="diskMaxInput" data-i18n="lblDiskSize">Total Cylinders (0 to N-1)</label>
+          <input type="number" id="diskMaxInput" class="input-field" value="200" min="50" max="1000">
+        </div>
+
+        <div class="form-group" style="flex: 1.2; min-width: 165px;">
+          <label for="diskDirInput" data-i18n="lblDirection">Initial Scan Direction</label>
+          <select id="diskDirInput" class="input-field" onchange="initDiskSim()">
+            <option value="right">Right (Towards Max →)</option>
+            <option value="left">Left (Towards 0 ←)</option>
+          </select>
+        </div>
+
+        <div>
+          <button class="btn btn-primary" onclick="initDiskSim()">
+            🚀 <span data-i18n="btnRunSim">Run / Update</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="preset-bar">
+        <span class="preset-label" data-i18n="lblPresets">Quick Presets:</span>
+        <button class="btn btn-secondary btn-sm" onclick="applyDiskPreset('98, 183, 37, 122, 14, 124, 65, 67', 53, 200, 'right')">Silberschatz Classic (Head 53)</button>
+        <button class="btn btn-secondary btn-sm" onclick="applyDiskPreset('176, 79, 34, 60, 92, 11, 41, 114', 50, 200, 'left')">Left-Sweep Starvation Test</button>
+        <button class="btn btn-secondary btn-sm" onclick="applyDiskPreset('10, 190, 15, 185, 20, 180', 100, 200, 'right')">Ping-Pong Thrashing Queue</button>
+      </div>
+    </div>
+
+    <!-- Algorithm Toggles & Playback -->
+    <div class="card">
+      <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.5rem; font-weight:600;" data-i18n="lblToggleAlgos">TOGGLE ALGORITHMS ON TRACK CHART:</div>
+      <div class="algo-toggles" id="diskAlgoToggles"></div>
+
+      <div class="playback-bar">
+        <div class="playback-buttons">
+          <button class="btn btn-success btn-sm" id="diskPlayBtn" onclick="toggleDiskPlay()">▶ <span data-i18n="btnPlay">Play</span></button>
+          <button class="btn btn-secondary btn-sm" onclick="stepDisk(-1)">⏮ <span data-i18n="btnPrev">Prev</span></button>
+          <button class="btn btn-secondary btn-sm" onclick="stepDisk(1)">⏭ <span data-i18n="btnNext">Next</span></button>
+          <button class="btn btn-secondary btn-sm" onclick="jumpDiskEnd()">⏩ <span data-i18n="btnFinal">Show All</span></button>
+          <button class="btn btn-secondary btn-sm" onclick="resetDiskPlayback()">🔄 <span data-i18n="btnReset">Reset</span></button>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+          <label style="font-size:0.8rem; color:var(--text-secondary); font-weight:600;" data-i18n="lblInspectAlgo">Step Table Algorithm:</label>
+          <select id="diskInspectSelect" class="input-field" style="padding:0.35rem 0.6rem; font-size:0.82rem;" onchange="renderDiskUI()">
+            <option value="FCFS">FCFS</option>
+            <option value="SSTF">SSTF</option>
+            <option value="SCAN">SCAN (Elevator)</option>
+            <option value="CSCAN">C-SCAN</option>
+            <option value="LOOK">LOOK</option>
+            <option value="CLOOK">C-LOOK</option>
+          </select>
+          <div class="step-indicator" id="diskStepIndicator">Step 0 / 8</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Interactive Track Line Chart -->
+        <div>
+          <div style="font-size:0.85rem; font-weight:700; margin-bottom:0.5rem;" data-i18n="chartDiskTrackTitle">Head Movement Track Diagram (Hover points for details)</div>
+          <div style="background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:0.75rem;">
+            <canvas id="diskTrackCanvas" height="360" style="width:100%; display:block;"></canvas>
+          </div>
+        </div>
+
+        <!-- Step-by-Step Seek Table -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+            <span style="font-size:0.85rem; font-weight:700;" id="diskTableTitle">Step-by-Step Seek Trace (FCFS)</span>
+            <span class="badge badge-hit" id="diskTotalBadge">Total Seek: 0</span>
+          </div>
+          <div style="max-height:360px; overflow-y:auto; border:1px solid var(--border-color); border-radius:var(--radius-sm);">
+            <table class="disk-table">
+              <thead>
+                <tr>
+                  <th>Step</th>
+                  <th>From</th>
+                  <th>To</th>
+                  <th>Seek |Δ|</th>
+                  <th>Cumulative</th>
+                </tr>
+              </thead>
+              <tbody id="diskStepTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Seek Time Comparison Bar Chart -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📊 <span data-i18n="chartDiskCompTitle">Total Head Movement (Seek Time) & Average Seek Comparison</span></div>
+      </div>
+      <div class="chart-container" id="diskBarChartContainer"></div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- TAB 3: CORE CS & DSA VIVA NOTES                           -->
+  <!-- ========================================================= -->
+  <section id="viva-tab" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🧠 <span data-i18n="vivaHeader">Core CS, Operating Systems & DSA Under-the-Hood Architecture</span></div>
+      </div>
+      <p style="color:var(--text-secondary); font-size:0.92rem; margin-bottom:1rem;" data-i18n="vivaIntro">
+        Understanding Operating System scheduling algorithms is one of the highest-leverage ways to connect theoretical systems engineering with practical Data Structures & Algorithms (DSA) interview problems.
+      </p>
+
+      <div class="viva-grid">
+        <div class="viva-card">
+          <h3>📦 FIFO Page Replacement</h3>
+          <ul>
+            <li><strong>Core Idea:</strong> Evicts the page that has been in physical memory the longest, regardless of how frequently or recently it was accessed.</li>
+            <li><strong>DSA Data Structures:</strong> A <code>Queue (LinkedList / Circular Buffer)</code> to track insertion order + a <code>HashSet</code> for <code>O(1)</code> page-hit lookup.</li>
+            <li><strong>Complexity:</strong> <code>O(1)</code> time per page reference, <code>O(F)</code> auxiliary space where <code>F</code> = number of frames.</li>
+            <li><strong>Belady's Anomaly:</strong> Increasing page frames can paradoxically <em>increase</em> page faults (e.g., <code>1,2,3,4,1,2,5,1,2,3,4,5</code> gives 9 faults at 3 frames vs 10 faults at 4 frames) because FIFO is not a <em>stack algorithm</em>.</li>
+          </ul>
+        </div>
+
+        <div class="viva-card">
+          <h3>⚡ LRU Page Replacement (LeetCode #146)</h3>
+          <ul>
+            <li><strong>Core Idea:</strong> Exploits <em>temporal locality</em>—evicts the page whose last access timestamp is farthest in the past.</li>
+            <li><strong>DSA Data Structures:</strong> <code>HashMap&lt;PageID, Node&gt;</code> + <code>Doubly Linked List</code>. On every hit or insertion, move the node to the head in <code>O(1)</code>; on eviction, pop from the tail in <code>O(1)</code>.</li>
+            <li><strong>Hardware Reality:</strong> Maintaining a DLL on every memory instruction is too slow in silicon, so real CPUs approximate LRU using <strong>Reference Bits (Clock / Second-Chance Algorithm)</strong> in the Page Table Entry (PTE).</li>
+            <li><strong>Stack Property:</strong> LRU is a stack algorithm, so it never suffers from Belady's Anomaly.</li>
+          </ul>
+        </div>
+
+        <div class="viva-card">
+          <h3>🔮 Optimal (Belady's OPT) Algorithm</h3>
+          <ul>
+            <li><strong>Core Idea:</strong> Evicts the page that will not be used for the longest duration in the future.</li>
+            <li><strong>DSA Data Structures:</strong> Offline simulation uses <code>HashMap&lt;PageID, Queue&lt;FutureIndices&gt;&gt;</code> + a <code>Max-Heap</code> keyed by next-use index for <code>O(log F)</code> per step.</li>
+            <li><strong>Why It Matters:</strong> Impossible to implement in real-time OS kernels (requires future knowledge), so it serves as the theoretical lower-bound benchmark for evaluating LRU and Clock policies.</li>
+          </ul>
+        </div>
+
+        <div class="viva-card">
+          <h3>💿 Disk Scheduling: FCFS, SSTF, SCAN & LOOK</h3>
+          <ul>
+            <li><strong>FCFS:</strong> Uses a simple FIFO queue. Fair, zero starvation, but incurs massive seek times when requests bounce across platters.</li>
+            <li><strong>SSTF (Shortest Seek Time First):</strong> Greedy nearest-neighbor selection (<code>O(N log N)</code> with a balanced BST / <code>TreeSet</code>). Minimizes average seek time locally, but causes <strong>starvation</strong> for distant tracks.</li>
+            <li><strong>SCAN vs LOOK:</strong> SCAN (Elevator) sweeps to the physical disk boundary (<code>0</code> or <code>Max-1</code>) before reversing. <strong>LOOK</strong> optimizes SCAN by reversing immediately at the last pending request in that direction.</li>
+            <li><strong>C-SCAN / C-LOOK:</strong> Circular variants that sweep in one direction only and jump back to the start, providing uniform wait-time variance.</li>
+          </ul>
+        </div>
+
+        <div class="viva-card">
+          <h3>⚖️ Bonus Clarifier: Linux CFS vs Disk FCFS</h3>
+          <ul>
+            <li><strong>Disk FCFS:</strong> First-Come, First-Served I/O block ordering.</li>
+            <li><strong>Linux CFS (Completely Fair Scheduler):</strong> CPU process scheduler that models an ideal multitasking processor.</li>
+            <li><strong>CFS DSA Internals:</strong> Uses a <strong>Red-Black Tree</strong> (self-balancing BST) keyed by <code>vruntime</code> (virtual runtime). The leftmost node (<code>O(1)</code> cached pointer) always gets the CPU next, and re-insertion takes <code>O(log N)</code>.</li>
+          </ul>
+        </div>
+
+        <div class="viva-card">
+          <h3>🎤 30-Second Interview Pitch</h3>
+          <p style="color:var(--text-secondary); font-size:0.88rem; font-style:italic; background:var(--bg-tertiary); padding:0.75rem; border-radius:8px; border-left:3px solid var(--success);">
+            "In memory management, FIFO runs in O(1) with a Queue + HashSet but suffers from Belady's anomaly. LRU eliminates this via temporal locality using a HashMap + Doubly Linked List for O(1) get/put, which hardware approximates via the Clock algorithm. Similarly, in storage I/O, moving from naive FCFS to LOOK/C-LOOK replaces random head thrashing with directional sweeps, cutting seek latency dramatically."
+          </p>
+        </div>
+      </div>
+
+      <div style="margin-top:1.5rem; overflow-x:auto;">
+        <h3 style="font-size:1rem; margin-bottom:0.5rem;">📊 Algorithm Complexity & Properties Cheat Sheet</h3>
+        <table class="complexity-table">
+          <thead>
+            <tr>
+              <th>Algorithm</th>
+              <th>Domain</th>
+              <th>Underlying DSA</th>
+              <th>Time Complexity</th>
+              <th>Starvation / Anomaly</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>FIFO</strong></td>
+              <td>Page Replacement</td>
+              <td>Queue + HashSet</td>
+              <td>O(1) per access</td>
+              <td>Belady's Anomaly possible</td>
+            </tr>
+            <tr>
+              <td><strong>LRU</strong></td>
+              <td>Page Replacement</td>
+              <td>HashMap + Doubly Linked List</td>
+              <td>O(1) per access</td>
+              <td>Anomaly-free (Stack Algo)</td>
+            </tr>
+            <tr>
+              <td><strong>Optimal (OPT)</strong></td>
+              <td>Page Replacement</td>
+              <td>Future-Index Map + Max-Heap</td>
+              <td>O(log F) offline</td>
+              <td>Theoretical lower bound</td>
+            </tr>
+            <tr>
+              <td><strong>FCFS</strong></td>
+              <td>Disk Scheduling</td>
+              <td>FIFO Queue</td>
+              <td>O(1) per request</td>
+              <td>No starvation, high seek time</td>
+            </tr>
+            <tr>
+              <td><strong>SSTF</strong></td>
+              <td>Disk Scheduling</td>
+              <td>Balanced BST (TreeSet)</td>
+              <td>O(log N) per request</td>
+              <td>Starvation of outer tracks</td>
+            </tr>
+            <tr>
+              <td><strong>SCAN / C-SCAN</strong></td>
+              <td>Disk Scheduling</td>
+              <td>Two Sorted Lists / Min-Max Heaps</td>
+              <td>O(N log N) batch</td>
+              <td>Bounded wait time</td>
+            </tr>
+            <tr>
+              <td><strong>LOOK / C-LOOK</strong></td>
+              <td>Disk Scheduling</td>
+              <td>Sorted Array / TreeSet</td>
+              <td>O(N log N) batch</td>
+              <td>Best practical seek efficiency</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="canvas-tooltip" id="canvasTooltip"></div>
+
+<script>
+/* ============================================================================
+   1. INTERNATIONALIZATION (i18n) DICTIONARY (English, Kannada, Hindi, Spanish)
+   ============================================================================ */
+const I18N = {
+  en: {
+    appTitle: "OS & Core CS Simulator",
+    appSubtitle: "Page Replacement • Disk Scheduling • DSA Internals",
+    tabPage: "Page Replacement",
+    tabDisk: "Disk Scheduling",
+    tabViva: "Core CS & DSA Viva Notes",
+    themeToggle: "Theme",
+    prConfigTitle: "Page Replacement Workload & Frame Configuration",
+    btnRandomWorkload: "Generate Random Workload",
+    lblRefString: "Page Reference String (comma or space separated)",
+    lblFrames: "Memory Frames",
+    btnRunSim: "Run / Update",
+    lblPresets: "Quick Presets:",
+    presetLocality: "Standard Locality (3 Frames)",
+    presetBelady3: "Belady's Anomaly (3 Frames → 9 Faults)",
+    presetBelady4: "Belady's Anomaly (4 Frames → 10 Faults!)",
+    presetLoop: "Looping Working Set",
+    btnPlay: "Play",
+    btnPause: "Pause",
+    btnPrev: "Prev",
+    btnNext: "Next",
+    btnFinal: "Show All",
+    btnReset: "Reset",
+    lblRefTape: "REFERENCE STRING TAPE (Click any step to jump):",
+    chartPrCompTitle: "Page Faults vs Page Hits Comparison",
+    chartBeladyTitle: "Frame Sweep Analysis (1–6 Frames) & Belady's Anomaly Detector",
+    cfsNote: "<strong>Terminology Clarifier (FCFS vs CFS):</strong> In Disk Scheduling, the baseline sequential algorithm is <strong>FCFS (First-Come, First-Served)</strong>, whereas <strong>CFS (Completely Fair Scheduler)</strong> is Linux's Red-Black Tree CPU process scheduler. Here we benchmark <strong>FCFS</strong> alongside <strong>SSTF, SCAN, C-SCAN, LOOK, and C-LOOK</strong>!",
+    diskConfigTitle: "Disk I/O Request Queue & Geometry Configuration",
+    btnRandomDisk: "Generate Random Queue",
+    lblDiskQueue: "Cylinder Request Queue (comma separated)",
+    lblInitialHead: "Initial Head Pos",
+    lblDiskSize: "Total Cylinders (0 to N-1)",
+    lblDirection: "Initial Scan Direction",
+    lblToggleAlgos: "TOGGLE ALGORITHMS ON TRACK CHART:",
+    lblInspectAlgo: "Step Table Algorithm:",
+    chartDiskTrackTitle: "Head Movement Track Diagram (Hover points for details)",
+    chartDiskCompTitle: "Total Head Movement (Seek Time) & Average Seek Comparison",
+    vivaHeader: "Core CS, Operating Systems & DSA Under-the-Hood Architecture",
+    vivaIntro: "Understanding Operating System scheduling algorithms is one of the highest-leverage ways to connect theoretical systems engineering with practical Data Structures & Algorithms (DSA) interview problems.",
+    hitLabel: "PAGE HIT",
+    faultLabel: "PAGE FAULT",
+    faultsShort: "Faults",
+    hitsShort: "Hits",
+    hitRatioShort: "Hit %",
+    loadedFree: "Loaded page {p} into empty frame {f}.",
+    hitFound: "Page {p} already present in frame {f} (No disk I/O).",
+    evictFifo: "Evicted page {e} (oldest arrival at step {s}) → loaded {p}.",
+    evictLru: "Evicted page {e} (least recently used at step {s}) → loaded {p}.",
+    evictOpt: "Evicted page {e} (next used {next}) → loaded {p}.",
+    neverUsed: "never again",
+    atStep: "at step {s}"
+  },
+  kn: {
+    appTitle: "OS ಮತ್ತು ಕೋರ್ CS ಸಿಮ್ಯುಲೇಟರ್",
+    appSubtitle: "ಪೇಜ್ ರಿಪ್ಲೇಸ್‌ಮೆಂಟ್ • ಡಿಸ್ಕ್ ಶೆಡ್ಯೂಲಿಂಗ್ • DSA",
+    tabPage: "ಪೇಜ್ ರಿಪ್ಲೇಸ್‌ಮೆಂಟ್",
+    tabDisk: "ಡಿಸ್ಕ್ ಶೆಡ್ಯೂಲಿಂಗ್",
+    tabViva: "ಕೋರ್ CS & DSA ನೋಟ್ಸ್",
+    themeToggle: "ಥೀಮ್",
+    prConfigTitle: "ಪೇಜ್ ರಿಪ್ಲೇಸ್‌ಮೆಂಟ್ ಮತ್ತು ಫ್ರೇಮ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    btnRandomWorkload: "ಹೊಸ ಉದಾಹರಣೆ ರಚಿಸಿ",
+    lblRefString: "ಪೇಜ್ ರೆಫರೆನ್ಸ್ ಸ್ಟ್ರಿಂಗ್ (ಅಲ್ಪವಿರಾಮದಿಂದ ಬೇರ್ಪಡಿಸಿ)",
+    lblFrames: "ಮೆಮೊರಿ ಫ್ರೇಮ್‌ಗಳು",
+    btnRunSim: "ನವೀಕರಿಸಿ",
+    lblPresets: "ತ್ವರಿತ ಉದಾಹರಣೆಗಳು:",
+    presetLocality: "ಸ್ಟ್ಯಾಂಡರ್ಡ್ ಲೋಕಾಲಿಟಿ (3 ಫ್ರೇಮ್)",
+    presetBelady3: "ಬೆಲಾಡಿ ಅಸಂಗತತೆ (3 ಫ್ರೇಮ್ → 9 ಫಾಲ್ಟ್)",
+    presetBelady4: "ಬೆಲಾಡಿ ಅಸಂಗತತೆ (4 ಫ್ರೇಮ್ → 10 ಫಾಲ್ಟ್!)",
+    presetLoop: "ಲೂಪಿಂಗ್ ವರ್ಕಿಂಗ್ ಸೆಟ್",
+    btnPlay: "ಪ್ಲೇ",
+    btnPause: "ವಿರಾಮ",
+    btnPrev: "ಹಿಂದಿನ",
+    btnNext: "ಮುಂದಿನ",
+    btnFinal: "ಎಲ್ಲಾ ತೋರಿಸಿ",
+    btnReset: "ಮರುಹೊಂದಿಸಿ",
+    lblRefTape: "ರೆಫರೆನ್ಸ್ ಸ್ಟ್ರಿಂಗ್ ಟೇಪ್ (ಯಾವುದೇ ಹಂತವನ್ನು ಕ್ಲಿಕ್ ಮಾಡಿ):",
+    chartPrCompTitle: "ಪೇಜ್ ಫಾಲ್ಟ್ ಮತ್ತು ಪೇಜ್ ಹಿಟ್ ಹೋಲಿಕೆ",
+    chartBeladyTitle: "ಫ್ರೇಮ್ ಸ್ವೀಪ್ ವಿಶ್ಲೇಷಣೆ (1–6 ಫ್ರೇಮ್‌ಗಳು)",
+    cfsNote: "<strong>ಸ್ಪಷ್ಟನೆ (FCFS vs CFS):</strong> ಡಿಸ್ಕ್ ಶೆಡ್ಯೂಲಿಂಗ್‌ನಲ್ಲಿ <strong>FCFS (First-Come, First-Served)</strong> ಬಳಸಲಾಗುತ್ತದೆ, ಆದರೆ <strong>CFS (Completely Fair Scheduler)</strong> ಎಂಬುದು Linux CPU ಶೆಡ್ಯೂಲರ್ ಆಗಿದೆ. ಇಲ್ಲಿ <strong>FCFS, SSTF, SCAN, C-SCAN, LOOK, C-LOOK</strong> ಹೋಲಿಸಲಾಗಿದೆ.",
+    diskConfigTitle: "ಡಿಸ್ಕ್ I/O ಕ್ಯೂ ಮತ್ತು ಸಿಲಿಂಡರ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    btnRandomDisk: "ಹೊಸ ಡಿಸ್ಕ್ ಕ್ಯೂ ರಚಿಸಿ",
+    lblDiskQueue: "ಸಿಲಿಂಡರ್ ವಿನಂತಿ ಕ್ಯೂ",
+    lblInitialHead: "ಆರಂಭಿಕ ಹೆಡ್ ಸ್ಥಾನ",
+    lblDiskSize: "ಒಟ್ಟು ಸಿಲಿಂಡರ್‌ಗಳು",
+    lblDirection: "ಆರಂಭಿಕ ದಿಕ್ಕು",
+    lblToggleAlgos: "ಚಾರ್ಟ್‌ನಲ್ಲಿ ಅಲ್ಗಾರಿದಮ್‌ಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
+    lblInspectAlgo: "ಹಂತದ ಪಟ್ಟಿ ಅಲ್ಗಾರಿದಮ್:",
+    chartDiskTrackTitle: "ಡಿಸ್ಕ್ ಹೆಡ್ ಚಲನೆಯ ರೇಖಾಚಿತ್ರ",
+    chartDiskCompTitle: "ಒಟ್ಟು ಸೀಕ್ ಟೈಮ್ (Seek Time) ಹೋಲಿಕೆ",
+    vivaHeader: "ಕೋರ್ CS, ಆಪರೇಟಿಂಗ್ ಸಿಸ್ಟಮ್ ಮತ್ತು DSA ವಿವರಗಳು",
+    vivaIntro: "ಆಪರೇಟಿಂಗ್ ಸಿಸ್ಟಮ್ ಅಲ್ಗಾರಿದಮ್‌ಗಳು ಮತ್ತು ಡೇಟಾ ಸ್ಟ್ರಕ್ಚರ್‌ಗಳ (DSA) ನಡುವಿನ ಸಂಬಂಧವನ್ನು ಇಲ್ಲಿ ತಿಳಿಯಿರಿ.",
+    hitLabel: "ಪೇಜ್ ಹಿಟ್",
+    faultLabel: "ಪೇಜ್ ಫಾಲ್ಟ್",
+    faultsShort: "ಫಾಲ್ಟ್‌ಗಳು",
+    hitsShort: "ಹಿಟ್‌ಗಳು",
+    hitRatioShort: "ಹಿಟ್ %",
+    loadedFree: "ಖಾಲಿ ಫ್ರೇಮ್ {f} ಗೆ ಪೇಜ್ {p} ಲೋಡ್ ಆಗಿದೆ.",
+    hitFound: "ಪೇಜ್ {p} ಈಗಾಗಲೇ ಫ್ರೇಮ್ {f} ನಲ್ಲಿದೆ (HIT).",
+    evictFifo: "ಹಳೆಯ ಪೇಜ್ {e} (ಹಂತ {s}) ತೆಗೆದು ಪೇಜ್ {p} ಲೋಡ್ ಮಾಡಲಾಗಿದೆ.",
+    evictLru: "ಇತ್ತೀಚೆಗೆ ಬಳಸದ ಪೇಜ್ {e} (ಹಂತ {s}) ತೆಗೆದು {p} ಲೋಡ್ ಮಾಡಲಾಗಿದೆ.",
+    evictOpt: "ಮುಂದೆ ತಡವಾಗಿ ಬಳಸುವ ಪೇಜ್ {e} ({next}) ತೆಗೆದು {p} ಲೋಡ್ ಮಾಡಲಾಗಿದೆ.",
+    neverUsed: "ಮತ್ತೆ ಬಳಸುವುದಿಲ್ಲ",
+    atStep: "ಹಂತ {s} ರಲ್ಲಿ"
+  },
+  hi: {
+    appTitle: "OS और कोर CS सिम्युलेटर",
+    appSubtitle: "पेज रिप्लेसमेंट • डिस्क शेड्यूलिंग • DSA",
+    tabPage: "पेज रिप्लेसमेंट",
+    tabDisk: "डिस्क शेड्यूलिंग",
+    tabViva: "कोर CS और DSA नोट्स",
+    themeToggle: "थीम",
+    prConfigTitle: "पेज रिप्लेसमेंट वर्कलोड और फ्रेम सेटिंग्स",
+    btnRandomWorkload: "रैंडम डेटा जनरेट करें",
+    lblRefString: "पेज रेफरेंस स्ट्रिंग (कॉमा से अलग करें)",
+    lblFrames: "मेमोरी फ्रेम्स",
+    btnRunSim: "अपडेट करें",
+    lblPresets: "त्वरित उदाहरण:",
+    presetLocality: "स्टैंडर्ड लोकैलिटी (3 फ्रेम्स)",
+    presetBelady3: "बेलाडी विसंगति (3 फ्रेम्स → 9 फॉल्ट)",
+    presetBelady4: "बेलाडी विसंगति (4 फ्रेम्स → 10 फॉल्ट!)",
+    presetLoop: "लूपिंग वर्किंग सेट",
+    btnPlay: "चलाएं",
+    btnPause: "रोकें",
+    btnPrev: "पिछला",
+    btnNext: "अगला",
+    btnFinal: "सभी दिखाएं",
+    btnReset: "रीसेट",
+    lblRefTape: "रेफरेंस स्ट्रिंग टेप (किसी भी चरण पर क्लिक करें):",
+    chartPrCompTitle: "पेज फॉल्ट बनाम पेज हिट तुलना",
+    chartBeladyTitle: "फ्रेम स्वीप विश्लेषण (1–6 फ्रेम्स) और बेलाडी विसंगति",
+    cfsNote: "<strong>स्पष्टीकरण (FCFS vs CFS):</strong> डिस्क शेड्यूलिंग में <strong>FCFS (First-Come, First-Served)</strong> का उपयोग होता है, जबकि <strong>CFS (Completely Fair Scheduler)</strong> लिनक्स का CPU शेड्यूलर है। यहाँ <strong>FCFS, SSTF, SCAN, C-SCAN, LOOK, C-LOOK</strong> की तुलना की गई है।",
+    diskConfigTitle: "डिस्क I/O रिक्वेस्ट क्यू और सिलेंडर सेटिंग्स",
+    btnRandomDisk: "रैंडम डिस्क क्यू बनाएं",
+    lblDiskQueue: "सिलेंडर रिक्वेस्ट क्यू",
+    lblInitialHead: "प्रारंभिक हेड स्थिति",
+    lblDiskSize: "कुल सिलेंडर",
+    lblDirection: "प्रारंभिक दिशा",
+    lblToggleAlgos: "चार्ट पर एल्गोरिदम चुनें:",
+    lblInspectAlgo: "स्टेप टेबल एल्गोरिदम:",
+    chartDiskTrackTitle: "डिस्क हेड मूवमेंट ट्रैक चार्ट",
+    chartDiskCompTitle: "कुल सीक टाइम (Seek Time) तुलना",
+    vivaHeader: "कोर CS, ऑपरेटिंग सिस्टम और DSA आर्किटेक्चर",
+    vivaIntro: "ऑपरेटिंग सिस्टम शेड्यूलिंग एल्गोरिदम और डेटा स्ट्रक्चर्स (DSA) के आंतरिक कार्य को समझें।",
+    hitLabel: "पेज हिट",
+    faultLabel: "पेज फॉल्ट",
+    faultsShort: "फॉल्ट",
+    hitsShort: "हिट",
+    hitRatioShort: "हिट %",
+    loadedFree: "खाली फ्रेम {f} में पेज {p} लोड किया गया।",
+    hitFound: "पेज {p} पहले से फ्रेम {f} में मौजूद है (HIT)।",
+    evictFifo: "सबसे पुराने पेज {e} (चरण {s}) को हटाकर {p} लोड किया गया।",
+    evictLru: "सबसे कम हाल ही में प्रयुक्त पेज {e} (चरण {s}) को हटाकर {p} लोड किया गया।",
+    evictOpt: "भविष्य में सबसे देर से आने वाले पेज {e} ({next}) को हटाकर {p} लोड किया गया।",
+    neverUsed: "फिर कभी नहीं",
+    atStep: "चरण {s} पर"
+  },
+  es: {
+    appTitle: "Simulador de SO y Ciencias de la Computación",
+    appSubtitle: "Reemplazo de Páginas • Planificación de Disco • DSA",
+    tabPage: "Reemplazo de Páginas",
+    tabDisk: "Planificación de Disco",
+    tabViva: "Notas Core CS y DSA",
+    themeToggle: "Tema",
+    prConfigTitle: "Configuración de Carga y Marcos de Página",
+    btnRandomWorkload: "Generar Carga Aleatoria",
+    lblRefString: "Cadena de Referencia de Páginas",
+    lblFrames: "Marcos de Memoria",
+    btnRunSim: "Ejecutar / Actualizar",
+    lblPresets: "Ejemplos Rápidos:",
+    presetLocality: "Localidad Estándar (3 Marcos)",
+    presetBelady3: "Anomalía de Belady (3 Marcos → 9 Fallos)",
+    presetBelady4: "Anomalía de Belady (4 Marcos → 10 Fallos!)",
+    presetLoop: "Conjunto de Trabajo Cíclico",
+    btnPlay: "Iniciar",
+    btnPause: "Pausar",
+    btnPrev: "Anterior",
+    btnNext: "Siguiente",
+    btnFinal: "Ver Todo",
+    btnReset: "Reiniciar",
+    lblRefTape: "CINTA DE REFERENCIAS (Haz clic en cualquier paso):",
+    chartPrCompTitle: "Comparación de Fallos vs Aciertos de Página",
+    chartBeladyTitle: "Barrido de Marcos (1–6) y Detector de Anomalía de Belady",
+    cfsNote: "<strong>Aclaración (FCFS vs CFS):</strong> En planificación de disco se usa <strong>FCFS (First-Come, First-Served)</strong>, mientras que <strong>CFS (Completely Fair Scheduler)</strong> es el planificador de CPU de Linux. Aquí comparamos <strong>FCFS</strong> junto a <strong>SSTF, SCAN, C-SCAN, LOOK y C-LOOK</strong>.",
+    diskConfigTitle: "Cola de Peticiones E/S y Geometría del Disco",
+    btnRandomDisk: "Generar Cola Aleatoria",
+    lblDiskQueue: "Cola de Cilindros Solicitados",
+    lblInitialHead: "Posición Inicial Cabezal",
+    lblDiskSize: "Total de Cilindros",
+    lblDirection: "Dirección Inicial",
+    lblToggleAlgos: "ALGORITMOS VISIBLES EN EL GRÁFICO:",
+    lblInspectAlgo: "Tabla Paso a Paso:",
+    chartDiskTrackTitle: "Diagrama de Movimiento del Cabezal",
+    chartDiskCompTitle: "Comparación de Tiempo Total de Búsqueda (Seek Time)",
+    vivaHeader: "Arquitectura Interna de SO y Estructuras de Datos (DSA)",
+    vivaIntro: "Conecta la teoría de Sistemas Operativos con estructuras de datos y entrevistas técnicas.",
+    hitLabel: "ACIERTO (HIT)",
+    faultLabel: "FALLO (FAULT)",
+    faultsShort: "Fallos",
+    hitsShort: "Aciertos",
+    hitRatioShort: "Acierto %",
+    loadedFree: "Página {p} cargada en marco libre {f}.",
+    hitFound: "Página {p} ya está en el marco {f} (Sin E/S de disco).",
+    evictFifo: "Expulsada página {e} (llegada en paso {s}) → cargada {p}.",
+    evictLru: "Expulsada página {e} (menos usada, paso {s}) → cargada {p}.",
+    evictOpt: "Expulsada página {e} (próximo uso {next}) → cargada {p}.",
+    neverUsed: "nunca más",
+    atStep: "en paso {s}"
+  }
+};
+
+let currentLang = 'en';
+
+function t(key, vars = {}) {
+  let str = (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+  for (const [k, v] of Object.entries(vars)) {
+    str = str.replace(`{${k}}`, v);
+  }
+  return str;
+}
+
+function changeLanguage(lang) {
+  currentLang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (I18N[lang][key]) {
+      if (key === 'cfsNote') el.innerHTML = I18N[lang][key];
+      else el.textContent = I18N[lang][key];
+    }
+  });
+  initPageSim();
+  renderDiskUI();
+}
+
+/* ============================================================================
+   2. THEME, NAVIGATION & PLAYBACK SPEED
+   ============================================================================ */
+function toggleTheme() {
+  const html = document.documentElement;
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  document.getElementById('themeIcon').textContent = next === 'dark' ? '☀️' : '🌙';
+  renderDiskTrackCanvas();
+}
+
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  document.querySelector(`.nav-tab[data-tab="${tabId}"]`).classList.add('active');
+  if (tabId === 'disk-tab') {
+    setTimeout(renderDiskTrackCanvas, 30);
+  }
+}
+
+let playbackDelay = 900;
+document.getElementById('speedSlider').addEventListener('input', (e) => {
+  playbackDelay = parseInt(e.target.value, 10);
+  document.getElementById('speedLabel').textContent = (playbackDelay / 1000).toFixed(1) + 's';
+  if (prTimer) { stopPagePlay(); startPagePlay(); }
+  if (diskTimer) { stopDiskPlay(); startDiskPlay(); }
+});
+
+/* ============================================================================
+   3. PAGE REPLACEMENT ENGINE (FIFO, LRU, OPTIMAL)
+   ============================================================================ */
+let prState = {
+  refs: [],
+  frames: 3,
+  step: 0,
+  results: { FIFO: [], LRU: [], OPT: [] }
+};
+let prTimer = null;
+
+function parseNumberList(str) {
+  return str
+    .split(/[\s,]+/)
+    .map(s => s.trim())
+    .filter(s => s !== '' && !isNaN(Number(s)))
+    .map(Number);
+}
+
+function simulatePageReplacement(refs, frameCount) {
+  const algos = ['FIFO', 'LRU', 'OPT'];
+  const out = { FIFO: [], LRU: [], OPT: [] };
+
+  algos.forEach(algo => {
+    let mem = new Array(frameCount).fill(null);
+    let arrivalStep = new Array(frameCount).fill(-1);
+    let lastUsedStep = new Array(frameCount).fill(-1);
+    let faults = 0;
+    let hits = 0;
+
+    refs.forEach((page, idx) => {
+      const hitIdx = mem.indexOf(page);
+      let isHit = false;
+      let targetIdx = -1;
+      let evictedPage = null;
+      let reason = '';
+
+      if (hitIdx !== -1) {
+        // PAGE HIT
+        isHit = true;
+        hits++;
+        targetIdx = hitIdx;
+        lastUsedStep[hitIdx] = idx;
+        reason = t('hitFound', { p: page, f: hitIdx + 1 });
+      } else {
+        // PAGE FAULT
+        faults++;
+        const emptyIdx = mem.indexOf(null);
+        if (emptyIdx !== -1) {
+          targetIdx = emptyIdx;
+          mem[targetIdx] = page;
+          arrivalStep[targetIdx] = idx;
+          lastUsedStep[targetIdx] = idx;
+          reason = t('loadedFree', { p: page, f: targetIdx + 1 });
+        } else {
+          // Eviction needed
+          if (algo === 'FIFO') {
+            let oldest = Infinity;
+            for (let f = 0; f < frameCount; f++) {
+              if (arrivalStep[f] < oldest) {
+                oldest = arrivalStep[f];
+                targetIdx = f;
+              }
+            }
+            evictedPage = mem[targetIdx];
+            reason = t('evictFifo', { e: evictedPage, s: oldest + 1, p: page });
+          } else if (algo === 'LRU') {
+            let lruTime = Infinity;
+            for (let f = 0; f < frameCount; f++) {
+              if (lastUsedStep[f] < lruTime) {
+                lruTime = lastUsedStep[f];
+                targetIdx = f;
+              }
+            }
+            evictedPage = mem[targetIdx];
+            reason = t('evictLru', { e: evictedPage, s: lruTime + 1, p: page });
+          } else if (algo === 'OPT') {
+            let farthest = -1;
+            for (let f = 0; f < frameCount; f++) {
+              let nextUse = Infinity;
+              for (let k = idx + 1; k < refs.length; k++) {
+                if (refs[k] === mem[f]) {
+                  nextUse = k;
+                  break;
+                }
+              }
+              if (nextUse > farthest) {
+                farthest = nextUse;
+                targetIdx = f;
+              } else if (nextUse === farthest && arrivalStep[f] < arrivalStep[targetIdx]) {
+                // Tie-breaker: FIFO
+                targetIdx = f;
+              }
+            }
+            evictedPage = mem[targetIdx];
+            const nextStr = farthest === Infinity ? t('neverUsed') : t('atStep', { s: farthest + 1 });
+            reason = t('evictOpt', { e: evictedPage, next: nextStr, p: page });
+          }
+
+          mem[targetIdx] = page;
+          arrivalStep[targetIdx] = idx;
+          lastUsedStep[targetIdx] = idx;
+        }
+      }
+
+      out[algo].push({
+        step: idx + 1,
+        page,
+        frames: [...mem],
+        isHit,
+        targetIdx,
+        evictedPage,
+        reason,
+        totalFaults: faults,
+        totalHits: hits
+      });
+    });
+  });
+
+  return out;
+}
+
+function initPageSim() {
+  stopPagePlay();
+  const raw = document.getElementById('refStringInput').value;
+  let refs = parseNumberList(raw);
+  if (refs.length === 0) {
+    refs = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2];
+    document.getElementById('refStringInput').value = refs.join(', ');
+  }
+  const frames = Math.max(1, Math.min(7, parseInt(document.getElementById('frameCountInput').value, 10) || 3));
+  prState.refs = refs;
+  prState.frames = frames;
+  prState.results = simulatePageReplacement(refs, frames);
+  prState.step = refs.length; // Show full trace initially so charts are immediately rich
+  renderPageUI();
+}
+
+function applyPagePreset(str, frames) {
+  document.getElementById('refStringInput').value = str;
+  document.getElementById('frameCountInput').value = frames;
+  document.getElementById('frameCountVal').textContent = frames;
+  initPageSim();
+  prState.step = 1;
+  renderPageUI();
+}
+
+function generateRandomPageWorkload() {
+  const len = Math.floor(Math.random() * 6) + 12; // 12 to 17 refs
+  const maxPage = Math.floor(Math.random() * 4) + 5; // pages 0..5..8
+  const arr = Array.from({ length: len }, () => Math.floor(Math.random() * maxPage));
+  document.getElementById('refStringInput').value = arr.join(', ');
+  initPageSim();
+  prState.step = 1;
+  renderPageUI();
+}
+
+function stepPage(delta) {
+  stopPagePlay();
+  const next = Math.max(0, Math.min(prState.refs.length, prState.step + delta));
+  prState.step = next;
+  renderPageUI();
+}
+
+function jumpPageStep(stepNum) {
+  stopPagePlay();
+  prState.step = stepNum;
+  renderPageUI();
+}
+
+function jumpPageEnd() {
+  stopPagePlay();
+  prState.step = prState.refs.length;
+  renderPageUI();
+}
+
+function resetPagePlayback() {
+  stopPagePlay();
+  prState.step = 0;
+  renderPageUI();
+}
+
+function togglePagePlay() {
+  if (prTimer) stopPagePlay();
+  else startPagePlay();
+}
+
+function startPagePlay() {
+  if (prState.step >= prState.refs.length) prState.step = 0;
+  document.getElementById('prPlayBtn').innerHTML = `⏸ <span>${t('btnPause')}</span>`;
+  prTimer = setInterval(() => {
+    if (prState.step < prState.refs.length) {
+      prState.step++;
+      renderPageUI();
+    } else {
+      stopPagePlay();
+    }
+  }, playbackDelay);
+}
+
+function stopPagePlay() {
+  if (prTimer) {
+    clearInterval(prTimer);
+    prTimer = null;
+  }
+  document.getElementById('prPlayBtn').innerHTML = `▶ <span>${t('btnPlay')}</span>`;
+}
+
+function renderPageUI() {
+  const { refs, frames, step, results } = prState;
+  document.getElementById('prStepIndicator').textContent = `Step ${step} / ${refs.length}`;
+
+  // 1. Reference Ribbon
+  const ribbon = document.getElementById('prRefRibbon');
+  ribbon.innerHTML = refs.map((p, idx) => {
+    const s = idx + 1;
+    let cls = 'ref-chip';
+    if (s < step) cls += ' processed';
+    if (s === step) cls += ' current';
+    return `<div class="${cls}" onclick="jumpPageStep(${s})" title="Step ${s}: Page ${p}">${p}</div>`;
+  }).join('');
+
+  // 2. Render each algorithm card
+  const map = [
+    { key: 'FIFO', badge: 'fifoBadge', table: 'fifoTableWrap', reason: 'fifoReason', stats: 'fifoStats' },
+    { key: 'LRU', badge: 'lruBadge', table: 'lruTableWrap', reason: 'lruReason', stats: 'lruStats' },
+    { key: 'OPT', badge: 'optBadge', table: 'optTableWrap', reason: 'optReason', stats: 'optStats' }
+  ];
+
+  map.forEach(item => {
+    const history = results[item.key].slice(0, step);
+    const badgeEl = document.getElementById(item.badge);
+    const reasonEl = document.getElementById(item.reason);
+    const statsEl = document.getElementById(item.stats);
+    const tableEl = document.getElementById(item.table);
+
+    if (history.length === 0) {
+      badgeEl.className = 'badge badge-idle';
+      badgeEl.textContent = 'READY';
+      reasonEl.textContent = 'Step 0: Ready to start simulation.';
+      tableEl.innerHTML = `<div style="padding:1.25rem; text-align:center; color:var(--text-muted); font-size:0.82rem;">Click <strong>Next</strong> or <strong>Play</strong></div>`;
+      statsEl.innerHTML = `
+        <div class="mini-stat"><div class="mini-stat-val" style="color:var(--danger)">0</div><div class="mini-stat-lbl">${t('faultsShort')}</div></div>
+        <div class="mini-stat"><div class="mini-stat-val" style="color:var(--success)">0</div><div class="mini-stat-lbl">${t('hitsShort')}</div></div>
+        <div class="mini-stat"><div class="mini-stat-val">0%</div><div class="mini-stat-lbl">${t('hitRatioShort')}</div></div>
+      `;
+      return;
+    }
+
+    const latest = history[history.length - 1];
+    badgeEl.className = latest.isHit ? 'badge badge-hit' : 'badge badge-fault';
+    badgeEl.textContent = latest.isHit ? t('hitLabel') : t('faultLabel');
+    reasonEl.innerHTML = `<strong>Step ${latest.step} (Page ${latest.page}):</strong> ${latest.reason}`;
+
+    // Build frame matrix table
+    let html = `<table class="frame-table"><thead><tr><th>F</th>`;
+    history.forEach((h, idx) => {
+      const activeCls = idx === history.length - 1 ? 'active-col' : '';
+      html += `<th class="${activeCls}">${h.page}</th>`;
+    });
+    html += `</tr></thead><tbody>`;
+
+    for (let f = 0; f < frames; f++) {
+      html += `<tr><td style="color:var(--text-muted);font-size:0.72rem;">F${f + 1}</td>`;
+      history.forEach((h, colIdx) => {
+        const val = h.frames[f];
+        let cellCls = 'frame-cell';
+        if (colIdx === history.length - 1 && h.targetIdx === f) {
+          cellCls += h.isHit ? ' hit-cell' : ' fault-cell';
+        }
+        html += `<td class="${cellCls}">${val !== null ? val : '–'}</td>`;
+      });
+      html += `</tr>`;
+    }
+
+    // Status row (H / F)
+    html += `<tr><td style="color:var(--text-muted);font-size:0.72rem;">St</td>`;
+    history.forEach(h => {
+      html += h.isHit
+        ? `<td class="status-row-hit">H</td>`
+        : `<td class="status-row-fault">F</td>`;
+    });
+    html += `</tr></tbody></table>`;
+    tableEl.innerHTML = html;
+    tableEl.scrollLeft = tableEl.scrollWidth;
+
+    const hitRatio = ((latest.totalHits / history.length) * 100).toFixed(1);
+    statsEl.innerHTML = `
+      <div class="mini-stat"><div class="mini-stat-val" style="color:var(--danger)">${latest.totalFaults}</div><div class="mini-stat-lbl">${t('faultsShort')}</div></div>
+      <div class="mini-stat"><div class="mini-stat-val" style="color:var(--success)">${latest.totalHits}</div><div class="mini-stat-lbl">${t('hitsShort')}</div></div>
+      <div class="mini-stat"><div class="mini-stat-val" style="color:var(--accent-primary)">${hitRatio}%</div><div class="mini-stat-lbl">${t('hitRatioShort')}</div></div>
+    `;
+  });
+
+  renderPageCharts();
+}
+
+function renderPageCharts() {
+  const { refs, step, results } = prState;
+  const effectiveStep = Math.max(1, step);
+  const getStats = (algo) => {
+    const slice = results[algo].slice(0, effectiveStep);
+    if (slice.length === 0) return { faults: 0, hits: 0 };
+    const last = slice[slice.length - 1];
+    return { faults: last.totalFaults, hits: last.totalHits };
+  };
+
+  const data = [
+    { name: 'FIFO', ...getStats('FIFO') },
+    { name: 'LRU', ...getStats('LRU') },
+    { name: 'OPTIMAL', ...getStats('OPT') }
+  ];
+
+  const maxVal = Math.max(refs.length, 4);
+  const svgW = 520, svgH = 230, padL = 45, padB = 38, padT = 25, padR = 20;
+  const chartW = svgW - padL - padR;
+  const chartH = svgH - padT - padB;
+
+  let svg = `<svg class="chart-svg" viewBox="0 0 ${svgW} ${svgH}">`;
+  // Gridlines
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + (chartH / 4) * i;
+    const val = Math.round(maxVal - (maxVal / 4) * i);
+    svg += `<line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="var(--border-color)" stroke-dasharray="3,3"/>`;
+    svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--text-secondary)" font-size="11" font-family="var(--font-mono)">${val}</text>`;
+  }
+
+  const groupW = chartW / 3;
+  const barW = 34;
+
+  data.forEach((d, idx) => {
+    const cx = padL + groupW * idx + groupW / 2;
+    const fH = (d.faults / maxVal) * chartH;
+    const hH = (d.hits / maxVal) * chartH;
+
+    // Fault Bar
+    svg += `<rect x="${cx - barW - 4}" y="${padT + chartH - fH}" width="${barW}" height="${fH}" rx="5" fill="var(--danger)"/>`;
+    svg += `<text x="${cx - barW / 2 - 4}" y="${padT + chartH - fH - 6}" text-anchor="middle" fill="var(--danger)" font-size="12" font-weight="700" font-family="var(--font-mono)">${d.faults}</text>`;
+
+    // Hit Bar
+    svg += `<rect x="${cx + 4}" y="${padT + chartH - hH}" width="${barW}" height="${hH}" rx="5" fill="var(--success)"/>`;
+    svg += `<text x="${cx + barW / 2 + 4}" y="${padT + chartH - hH - 6}" text-anchor="middle" fill="var(--success)" font-size="12" font-weight="700" font-family="var(--font-mono)">${d.hits}</text>`;
+
+    // Label
+    svg += `<text x="${cx}" y="${svgH - 12}" text-anchor="middle" fill="var(--text-primary)" font-size="12" font-weight="700">${d.name}</text>`;
+  });
+
+  // Legend
+  svg += `<rect x="${svgW - 145}" y="4" width="10" height="10" rx="2" fill="var(--danger)"/><text x="${svgW - 130}" y="13" fill="var(--text-secondary)" font-size="11">${t('faultsShort')}</text>`;
+  svg += `<rect x="${svgW - 75}" y="4" width="10" height="10" rx="2" fill="var(--success)"/><text x="${svgW - 60}" y="13" fill="var(--text-secondary)" font-size="11">${t('hitsShort')}</text>`;
+  svg += `</svg>`;
+  document.getElementById('prBarChartContainer').innerHTML = svg;
+
+  // 2. Frame Sweep Chart (Frames 1..6) for Belady's Anomaly
+  const sweepFrames = [1, 2, 3, 4, 5, 6];
+  const sweepData = sweepFrames.map(f => {
+    const res = simulatePageReplacement(refs, f);
+    return {
+      f,
+      FIFO: res.FIFO.length ? res.FIFO[res.FIFO.length - 1].totalFaults : 0,
+      LRU: res.LRU.length ? res.LRU[res.LRU.length - 1].totalFaults : 0,
+      OPT: res.OPT.length ? res.OPT[res.OPT.length - 1].totalFaults : 0
+    };
+  });
+
+  let beladyDetected = false;
+  let beladyDetail = '';
+  for (let i = 1; i < sweepData.length; i++) {
+    if (sweepData[i].FIFO > sweepData[i - 1].FIFO) {
+      beladyDetected = true;
+      beladyDetail = `FIFO faults jumped from <strong>${sweepData[i - 1].FIFO}</strong> (at ${sweepData[i - 1].f} frames) to <strong>${sweepData[i].FIFO}</strong> (at ${sweepData[i].f} frames)!`;
+      break;
+    }
+  }
+
+  let sSvg = `<svg class="chart-svg" viewBox="0 0 ${svgW} ${svgH}">`;
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + (chartH / 4) * i;
+    const val = Math.round(maxVal - (maxVal / 4) * i);
+    sSvg += `<line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="var(--border-color)" stroke-dasharray="3,3"/>`;
+    sSvg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--text-secondary)" font-size="11" font-family="var(--font-mono)">${val}</text>`;
+  }
+
+  const xStep = chartW / (sweepFrames.length - 1);
+  const drawLine = (key, color) => {
+    let pts = [];
+    sweepData.forEach((d, i) => {
+      const x = padL + i * xStep;
+      const y = padT + chartH - (d[key] / maxVal) * chartH;
+      pts.push(`${x},${y}`);
+    });
+    sSvg += `<polyline fill="none" stroke="${color}" stroke-width="2.5" points="${pts.join(' ')}"/>`;
+    sweepData.forEach((d, i) => {
+      const x = padL + i * xStep;
+      const y = padT + chartH - (d[key] / maxVal) * chartH;
+      sSvg += `<circle cx="${x}" cy="${y}" r="4" fill="${color}"/>`;
+      if (key === 'FIFO') {
+        sSvg += `<text x="${x}" y="${svgH - 12}" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-weight="700">${d.f}F</text>`;
+      }
+    });
+  };
+
+  drawLine('FIFO', 'var(--warning)');
+  drawLine('LRU', 'var(--cyan)');
+  drawLine('OPT', 'var(--success)');
+
+  sSvg += `<circle cx="${svgW - 185}" cy="9" r="4" fill="var(--warning)"/><text x="${svgW - 177}" y="13" fill="var(--text-secondary)" font-size="11">FIFO</text>`;
+  sSvg += `<circle cx="${svgW - 130}" cy="9" r="4" fill="var(--cyan)"/><text x="${svgW - 122}" y="13" fill="var(--text-secondary)" font-size="11">LRU</text>`;
+  sSvg += `<circle cx="${svgW - 80}" cy="9" r="4" fill="var(--success)"/><text x="${svgW - 72}" y="13" fill="var(--text-secondary)" font-size="11">OPT</text>`;
+  sSvg += `</svg>`;
+  document.getElementById('prSweepChartContainer').innerHTML = sSvg;
+
+  const alertBox = document.getElementById('beladyAlertBox');
+  if (beladyDetected) {
+    alertBox.innerHTML = `<span class="badge badge-fault">BELADY'S ANOMALY DETECTED</span> ${beladyDetail}`;
+  } else {
+    alertBox.innerHTML = `<span class="badge badge-hit">MONOTONIC</span> Faults decrease or stay flat as frames increase for this reference string.`;
+  }
+}
+
+/* ============================================================================
+   4. DISK SCHEDULING ENGINE (FCFS, SSTF, SCAN, C-SCAN, LOOK, C-LOOK)
+   ============================================================================ */
+const DISK_ALGOS = [
+  { id: 'FCFS', label: 'FCFS', color: '#f59e0b', enabled: true },
+  { id: 'SSTF', label: 'SSTF', color: '#06b6d4', enabled: true },
+  { id: 'SCAN', label: 'SCAN', color: '#8b5cf6', enabled: true },
+  { id: 'CSCAN', label: 'C-SCAN', color: '#ec4899', enabled: false },
+  { id: 'LOOK', label: 'LOOK', color: '#10b981', enabled: true },
+  { id: 'CLOOK', label: 'C-LOOK', color: '#3b82f6', enabled: false }
+];
+
+let diskState = {
+  queue: [],
+  head: 53,
+  maxCyl: 200,
+  dir: 'right',
+  step: 0,
+  maxSteps: 0,
+  sequences: {}
+};
+let diskTimer = null;
+let canvasPointsCache = [];
+
+function computeDiskSequences(queue, head, maxCyl, dir) {
+  const maxTrack = maxCyl - 1;
+  const buildSteps = (order) => {
+    let curr = head;
+    let cum = 0;
+    const steps = [{ step: 0, pos: head, dist: 0, cum: 0, from: head }];
+    order.forEach((target, idx) => {
+      const dist = Math.abs(target - curr);
+      cum += dist;
+      steps.push({ step: idx + 1, from: curr, pos: target, dist, cum });
+      curr = target;
+    });
+    return steps;
+  };
+
+  // 1. FCFS
+  const fcfsOrder = [...queue];
+
+  // 2. SSTF
+  const sstfOrder = [];
+  const rem = [...queue];
+  let curr = head;
+  while (rem.length > 0) {
+    let bestIdx = 0;
+    let bestDist = Math.abs(rem[0] - curr);
+    for (let i = 1; i < rem.length; i++) {
+      const d = Math.abs(rem[i] - curr);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    curr = rem.splice(bestIdx, 1)[0];
+    sstfOrder.push(curr);
+  }
+
+  // Partition left & right of initial head
+  const left = queue.filter(x => x < head).sort((a, b) => b - a); // descending
+  const right = queue.filter(x => x >= head).sort((a, b) => a - b); // ascending
+
+  // 3. SCAN (Elevator)
+  let scanOrder = [];
+  if (dir === 'right') {
+    scanOrder = [...right];
+    if (left.length > 0) {
+      if (scanOrder[scanOrder.length - 1] !== maxTrack) scanOrder.push(maxTrack);
+      scanOrder.push(...left);
+    }
+  } else {
+    scanOrder = [...left];
+    if (right.length > 0) {
+      if (scanOrder[scanOrder.length - 1] !== 0) scanOrder.push(0);
+      scanOrder.push(...right);
+    }
+  }
+
+  // 4. C-SCAN (Circular SCAN)
+  let cscanOrder = [];
+  if (dir === 'right') {
+    cscanOrder = [...right];
+    if (left.length > 0) {
+      if (cscanOrder[cscanOrder.length - 1] !== maxTrack) cscanOrder.push(maxTrack);
+      cscanOrder.push(0);
+      cscanOrder.push(...[...left].reverse()); // ascending from 0
+    }
+  } else {
+    cscanOrder = [...left];
+    if (right.length > 0) {
+      if (cscanOrder[cscanOrder.length - 1] !== 0) cscanOrder.push(0);
+      cscanOrder.push(maxTrack);
+      cscanOrder.push(...[...right].reverse()); // descending from maxTrack
+    }
+  }
+
+  // 5. LOOK
+  let lookOrder = [];
+  if (dir === 'right') {
+    lookOrder = [...right, ...left];
+  } else {
+    lookOrder = [...left, ...right];
+  }
+
+  // 6. C-LOOK
+  let clookOrder = [];
+  if (dir === 'right') {
+    clookOrder = [...right, ...[...left].reverse()];
+  } else {
+    clookOrder = [...left, ...[...right].reverse()];
+  }
+
+  return {
+    FCFS: buildSteps(fcfsOrder),
+    SSTF: buildSteps(sstfOrder),
+    SCAN: buildSteps(scanOrder),
+    CSCAN: buildSteps(cscanOrder),
+    LOOK: buildSteps(lookOrder),
+    CLOOK: buildSteps(clookOrder)
+  };
+}
+
+function initDiskSim() {
+  stopDiskPlay();
+  const maxCyl = Math.max(50, Math.min(1000, parseInt(document.getElementById('diskMaxInput').value, 10) || 200));
+  const head = Math.max(0, Math.min(maxCyl - 1, parseInt(document.getElementById('diskHeadInput').value, 10) || 53));
+  const dir = document.getElementById('diskDirInput').value;
+  let queue = parseNumberList(document.getElementById('diskQueueInput').value)
+    .map(n => Math.max(0, Math.min(maxCyl - 1, n)));
+
+  if (queue.length === 0) {
+    queue = [98, 183, 37, 122, 14, 124, 65, 67];
+    document.getElementById('diskQueueInput').value = queue.join(', ');
+  }
+
+  diskState.queue = queue;
+  diskState.head = head;
+  diskState.maxCyl = maxCyl;
+  diskState.dir = dir;
+  diskState.sequences = computeDiskSequences(queue, head, maxCyl, dir);
+  diskState.maxSteps = Math.max(...Object.values(diskState.sequences).map(s => s.length - 1));
+  diskState.step = diskState.maxSteps;
+
+  renderDiskToggles();
+  renderDiskUI();
+}
+
+function applyDiskPreset(q, head, maxCyl, dir) {
+  document.getElementById('diskQueueInput').value = q;
+  document.getElementById('diskHeadInput').value = head;
+  document.getElementById('diskMaxInput').value = maxCyl;
+  document.getElementById('diskDirInput').value = dir;
+  initDiskSim();
+}
+
+function generateRandomDiskWorkload() {
+  const maxCyl = parseInt(document.getElementById('diskMaxInput').value, 10) || 200;
+  const head = Math.floor(Math.random() * maxCyl);
+  const len = Math.floor(Math.random() * 4) + 7; // 7 to 10 requests
+  const q = Array.from({ length: len }, () => Math.floor(Math.random() * maxCyl));
+  document.getElementById('diskHeadInput').value = head;
+  document.getElementById('diskQueueInput').value = q.join(', ');
+  initDiskSim();
+  diskState.step = 1;
+  renderDiskUI();
+}
+
+function renderDiskToggles() {
+  const container = document.getElementById('diskAlgoToggles');
+  container.innerHTML = DISK_ALGOS.map(a => `
+    <div class="algo-toggle-pill ${a.enabled ? 'selected' : ''}" style="color:${a.enabled ? a.color : 'var(--text-secondary)'}" onclick="toggleDiskAlgo('${a.id}')">
+      <span class="color-dot" style="background:${a.color}"></span>
+      <span>${a.label}</span>
+    </div>
+  `).join('');
+}
+
+function toggleDiskAlgo(id) {
+  const item = DISK_ALGOS.find(a => a.id === id);
+  if (item) {
+    item.enabled = !item.enabled;
+    document.getElementById('diskInspectSelect').value = id;
+    renderDiskToggles();
+    renderDiskUI();
+  }
+}
+
+function stepDisk(delta) {
+  stopDiskPlay();
+  diskState.step = Math.max(0, Math.min(diskState.maxSteps, diskState.step + delta));
+  renderDiskUI();
+}
+
+function jumpDiskEnd() {
+  stopDiskPlay();
+  diskState.step = diskState.maxSteps;
+  renderDiskUI();
+}
+
+function resetDiskPlayback() {
+  stopDiskPlay();
+  diskState.step = 0;
+  renderDiskUI();
+}
+
+function toggleDiskPlay() {
+  if (diskTimer) stopDiskPlay();
+  else startDiskPlay();
+}
+
+function startDiskPlay() {
+  if (diskState.step >= diskState.maxSteps) diskState.step = 0;
+  document.getElementById('diskPlayBtn').innerHTML = `⏸ <span>${t('btnPause')}</span>`;
+  diskTimer = setInterval(() => {
+    if (diskState.step < diskState.maxSteps) {
+      diskState.step++;
+      renderDiskUI();
+    } else {
+      stopDiskPlay();
+    }
+  }, playbackDelay);
+}
+
+function stopDiskPlay() {
+  if (diskTimer) {
+    clearInterval(diskTimer);
+    diskTimer = null;
+  }
+  document.getElementById('diskPlayBtn').innerHTML = `▶ <span>${t('btnPlay')}</span>`;
+}
+
+function renderDiskUI() {
+  const inspectId = document.getElementById('diskInspectSelect').value;
+  const seq = diskState.sequences[inspectId] || [];
+  const activeStep = Math.min(diskState.step, seq.length - 1);
+
+  document.getElementById('diskStepIndicator').textContent = `Step ${diskState.step} / ${diskState.maxSteps}`;
+  document.getElementById('diskTableTitle').textContent = `Step-by-Step Seek Trace (${inspectId})`;
+
+  const tbody = document.getElementById('diskStepTableBody');
+  let html = '';
+  for (let i = 1; i <= activeStep; i++) {
+    const row = seq[i];
+    const hl = i === activeStep ? 'highlight-row' : '';
+    html += `<tr class="${hl}">
+      <td>${row.step}</td>
+      <td style="font-family:var(--font-mono)">${row.from}</td>
+      <td style="font-family:var(--font-mono);font-weight:700;">${row.pos}</td>
+      <td style="font-family:var(--font-mono);color:var(--warning);">+${row.dist}</td>
+      <td style="font-family:var(--font-mono);color:var(--accent-primary);font-weight:700;">${row.cum}</td>
+    </tr>`;
+  }
+  if (activeStep === 0) {
+    html = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:1.5rem;">Initial Head at Cylinder <strong>${diskState.head}</strong>. Click Next or Play.</td></tr>`;
+  }
+  tbody.innerHTML = html;
+
+  const totalSeek = seq[activeStep] ? seq[activeStep].cum : 0;
+  document.getElementById('diskTotalBadge').textContent = `Seek: ${totalSeek} cyl`;
+
+  renderDiskTrackCanvas();
+  renderDiskBarChart();
+}
+
+function renderDiskTrackCanvas() {
+  const canvas = document.getElementById('diskTrackCanvas');
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0) return;
+
+  canvas.width = rect.width * dpr;
+  canvas.height = 360 * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width;
+  const H = 360;
+  const padL = 36, padR = 24, padT = 34, padB = 20;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+  const gridColor = isDark ? '#2a364f' : '#d1d9e6';
+  const textColor = isDark ? '#9ca3af' : '#4b5563';
+
+  ctx.clearRect(0, 0, W, H);
+
+  const maxTrack = diskState.maxCyl - 1;
+  const xForCyl = (c) => padL + (c / maxTrack) * plotW;
+  const maxRows = Math.max(1, diskState.maxSteps);
+  const yForStep = (s) => padT + (s / maxRows) * plotH;
+
+  // Draw top axis & vertical grid lines
+  ctx.strokeStyle = gridColor;
+  ctx.fillStyle = textColor;
+  ctx.font = '11px monospace';
+  ctx.textAlign = 'center';
+
+  const ticks = [0, Math.round(maxTrack * 0.25), Math.round(maxTrack * 0.5), Math.round(maxTrack * 0.75), maxTrack];
+  ticks.forEach(tk => {
+    const x = xForCyl(tk);
+    ctx.beginPath();
+    ctx.setLineDash([3, 3]);
+    ctx.moveTo(x, padT);
+    ctx.lineTo(x, H - padB);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillText(tk, x, padT - 12);
+  });
+
+  // Initial head vertical marker
+  const hx = xForCyl(diskState.head);
+  ctx.strokeStyle = 'rgba(59, 130, 246, 0.45)';
+  ctx.beginPath();
+  ctx.moveTo(hx, padT);
+  ctx.lineTo(hx, H - padB);
+  ctx.stroke();
+
+  canvasPointsCache = [];
+
+  // Draw enabled algorithms
+  DISK_ALGOS.filter(a => a.enabled).forEach(algo => {
+    const seq = diskState.sequences[algo.id] || [];
+    const limit = Math.min(diskState.step, seq.length - 1);
+    if (limit < 0) return;
+
+    ctx.strokeStyle = algo.color;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+
+    for (let i = 0; i <= limit; i++) {
+      const pt = seq[i];
+      const x = xForCyl(pt.pos);
+      const y = yForStep(i);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Draw nodes
+    for (let i = 0; i <= limit; i++) {
+      const pt = seq[i];
+      const x = xForCyl(pt.pos);
+      const y = yForStep(i);
+      ctx.fillStyle = algo.color;
+      ctx.beginPath();
+      ctx.arc(x, y, i === limit ? 5.5 : 3.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      canvasPointsCache.push({
+        x, y,
+        algo: algo.label,
+        step: i,
+        cyl: pt.pos,
+        dist: pt.dist,
+        cum: pt.cum
+      });
+    }
+  });
+}
+
+// Canvas hover tooltip
+const diskCanvasEl = document.getElementById('diskTrackCanvas');
+const tooltipEl = document.getElementById('canvasTooltip');
+
+diskCanvasEl.addEventListener('mousemove', (e) => {
+  const rect = diskCanvasEl.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  let found = null;
+  for (const pt of canvasPointsCache) {
+    if (Math.hypot(pt.x - mx, pt.y - my) < 9) {
+      found = pt;
+      break;
+    }
+  }
+
+  if (found) {
+    tooltipEl.style.display = 'block';
+    tooltipEl.style.left = (e.clientX + 12) + 'px';
+    tooltipEl.style.top = (e.clientY - 12) + 'px';
+    tooltipEl.innerHTML = `<strong>${found.algo}</strong> (Step ${found.step})<br>Cylinder: <strong>${found.cyl}</strong><br>Jump: +${found.dist} | Total: ${found.cum}`;
+  } else {
+    tooltipEl.style.display = 'none';
+  }
+});
+
+diskCanvasEl.addEventListener('mouseleave', () => {
+  tooltipEl.style.display = 'none';
+});
+
+window.addEventListener('resize', () => {
+  if (document.getElementById('disk-tab').classList.contains('active')) {
+    renderDiskTrackCanvas();
+  }
+});
+
+function renderDiskBarChart() {
+  const totals = DISK_ALGOS.map(a => {
+    const seq = diskState.sequences[a.id] || [];
+    const last = seq[seq.length - 1] || { cum: 0 };
+    const avg = diskState.queue.length ? (last.cum / diskState.queue.length).toFixed(1) : '0.0';
+    return { ...a, total: last.cum, avg };
+  });
+
+  const maxTotal = Math.max(100, ...totals.map(t => t.total));
+  const svgW = 760, svgH = 220, padL = 55, padB = 42, padT = 28, padR = 25;
+  const chartW = svgW - padL - padR;
+  const chartH = svgH - padT - padB;
+
+  let svg = `<svg class="chart-svg" viewBox="0 0 ${svgW} ${svgH}">`;
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + (chartH / 4) * i;
+    const val = Math.round(maxTotal - (maxTotal / 4) * i);
+    svg += `<line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="var(--border-color)" stroke-dasharray="3,3"/>`;
+    svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--text-secondary)" font-size="11" font-family="var(--font-mono)">${val}</text>`;
+  }
+
+  const colW = chartW / totals.length;
+  const barW = Math.min(54, colW * 0.55);
+
+  totals.forEach((d, i) => {
+    const cx = padL + colW * i + colW / 2;
+    const bH = (d.total / maxTotal) * chartH;
+    svg += `<rect x="${cx - barW / 2}" y="${padT + chartH - bH}" width="${barW}" height="${bH}" rx="6" fill="${d.color}"/>`;
+    svg += `<text x="${cx}" y="${padT + chartH - bH - 7}" text-anchor="middle" fill="var(--text-primary)" font-size="12" font-weight="800" font-family="var(--font-mono)">${d.total}</text>`;
+    svg += `<text x="${cx}" y="${svgH - 22}" text-anchor="middle" fill="var(--text-primary)" font-size="12" font-weight="700">${d.label}</text>`;
+    svg += `<text x="${cx}" y="${svgH - 7}" text-anchor="middle" fill="var(--text-secondary)" font-size="10" font-family="var(--font-mono)">avg ${d.avg}</text>`;
+  });
+
+  svg += `</svg>`;
+  document.getElementById('diskBarChartContainer').innerHTML = svg;
+}
+
+/* ============================================================================
+   5. INITIALIZATION
+   ============================================================================ */
+window.addEventListener('DOMContentLoaded', () => {
+  initPageSim();
+  initDiskSim();
+});
+</script>
+</body>
+</html>
